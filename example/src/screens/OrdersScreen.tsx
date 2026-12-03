@@ -36,7 +36,13 @@ function flushAnalyticsBatch(batch: string[], signal: AbortSignal): Promise<void
   });
 }
 
-export function OrdersScreen({ onOpenOrder }: { onOpenOrder: (orderId: string) => void }) {
+export function OrdersScreen({
+  onOpenOrder,
+  onOpenStaticOrder,
+}: {
+  onOpenOrder: (orderId: string) => void;
+  onOpenStaticOrder: (orderId: string) => void;
+}) {
   const scheduleIdle = useIdleTask();
   const [refreshing, setRefreshing] = useState(false);
   const pendingRef = useRef<TaskHandle | null>(null);
@@ -79,6 +85,14 @@ export function OrdersScreen({ onOpenOrder }: { onOpenOrder: (orderId: string) =
         data={ORDERS}
         keyExtractor={(o) => o.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        ListHeaderComponent={
+          <Pressable
+            style={styles.staticButton}
+            onPress={() => onOpenStaticOrder('visible-static')}
+          >
+            <Text style={styles.staticButtonText}>Open no-animation detail</Text>
+          </Pressable>
+        }
         renderItem={({ item }) => (
           <Pressable style={styles.row} onPress={() => onOpenOrder(item.id)}>
             <Text style={styles.rowTitle}>{item.id}</Text>
@@ -92,6 +106,14 @@ export function OrdersScreen({ onOpenOrder }: { onOpenOrder: (orderId: string) =
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
+  staticButton: {
+    backgroundColor: '#1f3a8a',
+    borderRadius: 8,
+    margin: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  staticButtonText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',

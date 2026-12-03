@@ -43,6 +43,16 @@ export interface IndexedRoute {
   readonly navNodeIdsOnPath: readonly string[];
 }
 
+export interface NavNodeFocusChange {
+  readonly navNodeId: string;
+  /**
+   * Whether the previously selected member was on the focused path before
+   * this rebuild. Offscreen navigators cannot animate their own transition,
+   * so silence there is not evidence that the navigator is non-animated.
+   */
+  readonly wasVisible: boolean;
+}
+
 export interface RebuildResult {
   /**
    * navNodeIds that were previously relevant (members, tombstones or an
@@ -59,6 +69,8 @@ export interface RebuildResult {
    * mount is covered by the ancestor change that introduced them.
    */
   readonly focusChangedNavNodeIds: readonly string[];
+  /** Focus changes with prior visibility metadata for settling classification. */
+  readonly focusChanges: readonly NavNodeFocusChange[];
 }
 
 /**
@@ -199,12 +211,17 @@ export class RouteRegistry {
     // entry); a navNode appearing for the first time is covered by the
     // ancestor change that mounted it.
     const focusChangedNavNodeIds: string[] = [];
+    const focusChanges: NavNodeFocusChange[] = [];
     for (const [navNodeId, selected] of selectedMembers) {
-      if (
-        this.prevSelectedMember.has(navNodeId) &&
-        this.prevSelectedMember.get(navNodeId) !== selected
-      ) {
+      const previousSelected = this.prevSelectedMember.get(navNodeId);
+      if (this.prevSelectedMember.has(navNodeId) && previousSelected !== selected) {
         focusChangedNavNodeIds.push(navNodeId);
+        focusChanges.push({
+          navNodeId,
+          wasVisible:
+            previousSelected !== undefined &&
+            (this.routes.get(previousSelected)?.focusedOnPath ?? false),
+        });
       }
     }
     this.prevSelectedMember = selectedMembers;
@@ -232,7 +249,7 @@ export class RouteRegistry {
     this.navNodeMembers = readonlyMembers;
     this.tombstones = tombstones;
 
-    return { deadNavNodeIds, focusGainedKeys, focusChangedNavNodeIds };
+    return { deadNavNodeIds, focusGainedKeys, focusChangedNavNodeIds, focusChanges };
   }
 
   /** Route record for a key in the latest state, or undefined. */

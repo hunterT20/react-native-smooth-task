@@ -133,10 +133,14 @@ Classification is a three-tier machine, driven by observed evidence:
   Never marked: pure focus-only gating.
 - **observed, never-animated** — focus/blur seen (or gated by
   registration), no transition events. ~300ms of silence classifies the
-  navNode **non-animated** (skipped thereafter).
+  navNode **non-animated** (skipped thereafter), but only when the previous
+  selection was visible. An offscreen navigator cannot emit its own
+  transition events, so silence there releases the gate **without learning
+  non-animated**; otherwise a background nested navigation could poison the
+  classification and skip the gate for a later visible transition.
 - **animated** — at least one transition-family event seen. The gate holds
   for `stallWarningMs` (default 4s): a real transition's events arrive
-  promptly, so silence that long means events were *lost* — the gate
+  promptly, so silence that long means events were _lost_ — the gate
   releases with a `settling-unresolved` warning and the navNode **stays
   animated** (one silent change never downgrades the classification, so a
   late `transitionStart` can never find the gate already open).

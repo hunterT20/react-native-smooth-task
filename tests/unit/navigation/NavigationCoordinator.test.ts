@@ -637,6 +637,34 @@ describe('settling — the state→event ordering gap', () => {
     expect(coordinator.isEligible('route:home-post')).toBe(true);
   });
 
+  it('offscreen silence does not poison a later visible transition', () => {
+    const { coordinator, timers, sink } = setup();
+    coordinator.setNavigationState(appTree()); // Home tab visible; Orders exists offscreen.
+    coordinator.routeFocused('orders-detail'); // listener evidence once Orders mounts.
+
+    // Cross-tab nested navigation can change Orders' selected route in the
+    // same delivery that activates the tab. The navigator was offscreen at
+    // dispatch time, so the lack of transition events is not proof that it
+    // is non-animated.
+    coordinator.setNavigationState(appTree({ tabIndex: 1, ordersIndex: 1 }));
+    expect(coordinator.isEligible('route:orders-detail')).toBe(false);
+    timers.advance(300);
+    expect(coordinator.isEligible('route:orders-detail')).toBe(true);
+    expect(sink.byCode('settling-elapsed').at(-1)?.details?.wasVisible).toBe(false);
+
+    // A later visible pop must still be gated across the state→event gap.
+    // Regression: learning non-animated above skipped this gate entirely, so
+    // every-focus/deferred tasks could start before transitionStart arrived.
+    coordinator.setNavigationState(appTree({ tabIndex: 1, ordersIndex: 0 }));
+    expect(coordinator.isEligible('route:orders-list')).toBe(false);
+    timers.advance(250); // native-stack events can cross the bridge late.
+    expect(coordinator.isEligible('route:orders-list')).toBe(false);
+    coordinator.transitionStarted('orders-detail');
+    expect(coordinator.isEligible('route:orders-list')).toBe(false);
+    coordinator.transitionFinished('orders-list');
+    expect(coordinator.isEligible('route:orders-list')).toBe(true);
+  });
+
   it('a later transition event re-classifies the navNode as animated', () => {
     const { coordinator, timers } = setup();
     coordinator.setNavigationState(appTree({ homeIndex: 1 }));
