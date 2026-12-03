@@ -108,8 +108,11 @@ physical devices, and `@react-navigation/stack` parity remain pending:
 - **Native-stack event fidelity.** Android emulator traces confirm that
   state delivery and `focus` can precede `transitionStart`; a visible pop
   showed `transitionStart` arriving almost 1s after the state change, then
-  `transitionEnd` shortly afterward. This validates the settling gate's
-  purpose, but timing/order on physical devices, iOS, and
+  `transitionEnd` shortly afterward. Android can emit paired transition
+  events for both the outgoing and incoming screens; because barriers are
+  navNode-scoped, the first `transitionEnd` closes the gate and the other
+  screen's callback may arrive a few milliseconds later. This validates the
+  settling gate's purpose, but timing/order on physical devices, iOS, and
   `gestureCancel` (iOS-only) still need confirmation.
 - **Frame metrics.** Jest cannot measure dropped frames, long tasks or p95
   transition times — covered by the benchmark plan below.
