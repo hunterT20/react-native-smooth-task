@@ -301,9 +301,10 @@ export function createNavigationCoordinator(
    * transition's `transitionStart` never takes that long, so silence means
    * the events were lost (warned, not silently classified). A navNode that
    * only ever emitted focus/blur gets a short window: silence there is
-   * genuine evidence it does not animate.
+   * evidence it does not animate only when the navigator was already visible
+   * (offscreen navigators cannot emit their own transition events).
    */
-  function markSettling(navNodeId: string): void {
+  function markSettling(navNodeId: string, wasVisible: boolean): void {
     if (isSettling(navNodeId)) return;
     if (barriers.hasOpenBarrier(navNodeId)) return;
     const cls = classOf(navNodeId);
@@ -324,12 +325,19 @@ export function createNavigationCoordinator(
           { details: { navNodeId, silenceMs } }
         );
       } else {
-        markNonAnimated(navNodeId);
+        // Silence is proof of a non-animated navigator only when the navNode
+        // was already visible: an offscreen navigator (e.g. a nested stack in
+        // a background tab) cannot emit transition events even when it is
+        // animation-capable. Learning from that case would skip the gate
+        // for a later real transition before transitionStart arrives.
+        if (wasVisible) markNonAnimated(navNodeId);
         emit(
           'debug',
           'settling-elapsed',
-          `navigator '${navNodeId}' changed focus with no transition events — assuming non-animated`,
-          { details: { navNodeId } }
+          wasVisible
+            ? `navigator '${navNodeId}' changed focus with no transition events — assuming non-animated`
+            : `navigator '${navNodeId}' changed focus offscreen with no transition events — releasing without learning non-animated`,
+          { details: { navNodeId, wasVisible } }
         );
       }
       notify();
@@ -473,8 +481,8 @@ export function createNavigationCoordinator(
     // focused routes don't release tasks before the animation lifecycle
     // catches up. First delivery is the baseline — nothing transitioned.
     if (!firstDelivery && !isStandaloneDegraded()) {
-      for (const navNodeId of result.focusChangedNavNodeIds) {
-        markSettling(navNodeId);
+      for (const change of result.focusChanges) {
+        markSettling(change.navNodeId, change.wasVisible);
       }
     }
 

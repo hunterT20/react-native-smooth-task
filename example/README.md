@@ -76,7 +76,9 @@ line then performs the action — giving a complete before/after trace:
 - **JS stack**: push `Feed`, push `Post`, goBack, popToTop
 - **Native stack**: push `OrderDetail` (animated), push `OrderDetailStatic`
   (`animation:'none'` — exercises the never-animated settling tier inside an
-  otherwise-animated native stack), switch to Orders tab
+  otherwise-animated native stack), switch to Orders tab. `OrdersList` also
+  has an **Open no-animation detail** button for testing that configuration
+  while the native stack is already visible.
 - **Root stack**: open `Settings` modal — while it animates in, a `<root>`
   barrier pauses route-scoped work across the whole tree
 - **Stress**: rapid push/pop ×4
@@ -86,12 +88,12 @@ line then performs the action — giving a complete before/after trace:
 Four gating strategies for heavy content during a push, selected from the
 Lab:
 
-| Mode | Strategy                                             |
-| ---- | ---------------------------------------------------- |
-| A    | immediate mount (baseline)                           |
-| B    | `setTimeout(350)` — guess the animation              |
-| C    | `navigation.addListener('transitionEnd')` — manual   |
-| D    | `useDeferredMount` (smooth-task)                     |
+| Mode | Strategy                                           |
+| ---- | -------------------------------------------------- |
+| A    | immediate mount (baseline)                         |
+| B    | `setTimeout(350)` — guess the animation            |
+| C    | `navigation.addListener('transitionEnd')` — manual |
+| D    | `useDeferredMount` (smooth-task)                   |
 
 Each gate is a separate component so only the active strategy's hooks run —
 A/B/C never touch the scheduler. The screen reports mount→content-ready
@@ -112,19 +114,19 @@ across modes in release builds, not as UI dropped-frame counts.
   global-registration imprecision), subsequent switches release instantly.
 - **Cancelled swipe-back** (iOS): `gestureCancel` must keep work blocked
   until the recovery `transitionEnd`.
-- **`animation:'none'` push** (open question the trace must answer): if the
-  platform still emits `transitionEnd`, the gate releases on the event. If
-  it does not, an already-animated navNode holds until the ~4s
-  `settling-unresolved` fallback — watch for that warning; if it fires, an
-  explicit non-animated path needs design.
+- **`animation:'none'` push**: answered on Android native-stack — the
+  platform emits `transitionStart`/`transitionEnd` even for a visible
+  no-animation push, so the gate releases on the event and no
+  `settling-unresolved` warning should appear. iOS and the JS stack still
+  need confirmation.
 
 ## Screens
 
-| Screen          | Route                    | Demonstrates                                          |
-| --------------- | ------------------------ | ----------------------------------------------------- |
-| LabScreen       | `Lab`                    | all dispatch scenarios                                |
-| HeavyScreen     | `Feed`                   | `useDeferredMount` — skeleton until settled           |
-| DetailScreen    | `Post`, `OrderDetail*`   | fetch-early-render-late (`useAfterTransition` + `<DeferredView>`) |
-| OrdersScreen    | `OrdersList`             | `useIdleTask` chunked background batch + abort cleanup |
-| BenchmarkScreen | `Benchmark`              | A/B/C/D latency + rAF comparison                      |
-| SettingsScreen  | `Settings`               | root-stack modal → global barrier                     |
+| Screen          | Route                  | Demonstrates                                                      |
+| --------------- | ---------------------- | ----------------------------------------------------------------- |
+| LabScreen       | `Lab`                  | all dispatch scenarios                                            |
+| HeavyScreen     | `Feed`                 | `useDeferredMount` — skeleton until settled                       |
+| DetailScreen    | `Post`, `OrderDetail*` | fetch-early-render-late (`useAfterTransition` + `<DeferredView>`) |
+| OrdersScreen    | `OrdersList`           | `useIdleTask` chunked background batch + abort cleanup            |
+| BenchmarkScreen | `Benchmark`            | A/B/C/D latency + rAF comparison                                  |
+| SettingsScreen  | `Settings`             | root-stack modal → global barrier                                 |

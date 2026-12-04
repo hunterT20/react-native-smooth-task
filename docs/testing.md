@@ -87,28 +87,33 @@ each test name so `npx jest -t T05` selects it.
 | T23  | Restored state — focused path decides eligibility immediately                                | `navigation-flows.test.ts`         |
 | T24  | Repeated mount/unmount — registrations and pending tasks return to zero                      | `hooks.test.tsx`                   |
 
-## Cases jest cannot cover (pending device verification)
+## Cases jest cannot cover (device validation status)
 
-These require real navigation animations / frame timing and are validated so
-far only via hand-simulated state trees and events:
+These require real navigation animations / frame timing. Android emulator
+validation in the example app has answered part of the open surface; iOS,
+physical devices, and `@react-navigation/stack` parity remain pending:
 
-- **T11 — `animation: 'none'` fidelity.** Whether React Navigation emits
-  `transitionStart`/`transitionEnd` (and in what order/timing) for screens
-  with animations disabled — on both `@react-navigation/stack` and
-  `@react-navigation/native-stack`. If no `transitionEnd` ever fires, a
-  barrier opened by `transitionStart` stays open (the 4s
-  `stalled-transition` warning fires but never auto-releases — by design).
-  Mitigation shipped: fully non-animated navigators should pass
-  `animationEnabled: false` to the listener hook. Per-screen `animation:
-'none'` on a mixed navigator still needs on-device confirmation.
+- **T11 — `animation: 'none'` fidelity.** Android native-stack (API 35,
+  Expo Go SDK 55) **does emit** `transitionStart`/`transitionEnd` for a
+  visible push of a screen configured with `animation: 'none'`, even on an
+  otherwise animation-capable navigator. The settling gate clears on
+  `transitionStart` and the barrier closes on `transitionEnd`; no
+  `settling-unresolved` fallback is needed. iOS and
+  `@react-navigation/stack` behavior still need confirmation. Fully
+  non-animated navigators should still pass `animationEnabled: false` to
+  the listener hook.
 - **Real gesture animations.** Interactive swipe-back timing, partial
   gestures, gesture-cancel → recovery `transitionEnd` delivery — simulated in
   T04/T05 but not against real drivers.
-- **Native-stack event fidelity.** `useSmoothNativeStackListeners`
-  forwarding is unit-tested with fabricated events, but native-stack
-  transition events are emitted by react-native-screens on the native side —
-  timing/order on real devices (iOS vs Android, `gestureCancel` iOS-only)
-  needs on-device confirmation.
+- **Native-stack event fidelity.** Android emulator traces confirm that
+  state delivery and `focus` can precede `transitionStart`; a visible pop
+  showed `transitionStart` arriving almost 1s after the state change, then
+  `transitionEnd` shortly afterward. Android can emit paired transition
+  events for both the outgoing and incoming screens; because barriers are
+  navNode-scoped, the first `transitionEnd` closes the gate and the other
+  screen's callback may arrive a few milliseconds later. This validates the
+  settling gate's purpose, but timing/order on physical devices, iOS, and
+  `gestureCancel` (iOS-only) still need confirmation.
 - **Frame metrics.** Jest cannot measure dropped frames, long tasks or p95
   transition times — covered by the benchmark plan below.
 

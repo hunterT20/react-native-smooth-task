@@ -100,7 +100,10 @@ function FeedRoute({ navigation }: { navigation: HomeNav }) {
 
 function OrdersListRoute({ navigation }: { navigation: OrdersNav }) {
   return (
-    <OrdersScreen onOpenOrder={(orderId) => navigation.navigate('OrderDetail', { orderId })} />
+    <OrdersScreen
+      onOpenOrder={(orderId) => navigation.navigate('OrderDetail', { orderId })}
+      onOpenStaticOrder={(orderId) => navigation.navigate('OrderDetailStatic', { orderId })}
+    />
   );
 }
 
